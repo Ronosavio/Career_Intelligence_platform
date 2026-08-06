@@ -3,4 +3,5 @@ from parser.validator import validate
 ans = clean_pdf()
 val = validate(ans)
 # print(ans)
+print("hello")
 # print(val)
