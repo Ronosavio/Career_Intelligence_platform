@@ -1,18 +1,7 @@
 import re
-
 from .utils import normalize_body
 
-
-UNIT_PATTERN = r"""
-    UNIT
-    \s*[-]?\s*
-    ([IVX]+)
-    \s*
-    \[
-    \s*(\d+)\s*Hours?
-    \s*\]
-    (.*?)(?=
-        UNIT\s*[-]?\s*[IVX]+
+UNIT_PATTERN = r"""UNIT\s*[-]?\s*([IVX]+)\s*\[\s*(\d+)\s*Hours?\s*\](.*?)(?=UNIT\s*[-]?\s*[IVX]+
         |
         Text\s*Books?\s*:
         |
@@ -24,19 +13,7 @@ UNIT_PATTERN = r"""
     )
 """
 
-HEADING_PATTERN = re.compile(
-    r"""
-    (?:
-        ^|
-        (?<=[.!?])\s+
-    )
-    (
-        [A-Z][A-Za-z0-9/&()\- ]{1,80}?
-    )
-    \s*:
-    """,
-    re.VERBOSE,
-)
+HEADING_PATTERN = re.compile(r"""(?:^|(?<=[.!?])\s+)([A-Z][A-Za-z0-9/&()\- ]{1,80}?)\s*:""",re.VERBOSE,)
 
 
 def extract_units(text):

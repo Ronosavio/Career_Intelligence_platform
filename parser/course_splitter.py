@@ -4,6 +4,10 @@ import re
 COURSE_HEADER_PATTERN = re.compile(
     r"(?im)^\s*(CS-[A-Za-z0-9]+(?:T|P))\s*-\s*(.+)$"
 )
+FALLBACK_COURSE_PATTERN = re.compile(
+    r"(?im)^(?:Course\s*Code(?:\s*[:\-]?\s*.*)?|Course\s*Title(?:\s*[:\-]?\s*.*)?|Course\s*Name(?:\s*[:\-]?\s*.*)?|Course\s*Level(?:\s*[:\-]?\s*.*)?)$",
+    re.MULTILINE,
+)
 
 
 def split_courses(text):
@@ -12,9 +16,19 @@ def split_courses(text):
         return []
 
     matches = list(COURSE_HEADER_PATTERN.finditer(text))
-    if not matches:
-        return []
+    if matches:
+        return _build_blocks(text, matches)
 
+    fallback_matches = list(FALLBACK_COURSE_PATTERN.finditer(text))
+    if fallback_matches:
+        if len(fallback_matches) == 1:
+            return [text.strip()]
+        return _build_blocks(text, fallback_matches)
+
+    return []
+
+
+def _build_blocks(text, matches):
     blocks = []
     for index, match in enumerate(matches):
         start = match.start()
@@ -22,5 +36,4 @@ def split_courses(text):
         block = text[start:end].strip()
         if block:
             blocks.append(block)
-
     return blocks

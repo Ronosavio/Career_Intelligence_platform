@@ -4,6 +4,8 @@ import pymupdf
 import requests
 
 DEFAULT_URL = "https://claretcollege.edu.in/pdf/NEP1_2Sem_BSc.pdf"
+# DEFAULT_URL = "https://claretcollege.edu.in/pdf/NEP3_4Sem_BBA.pdf"
+# DEFAULT_URL = "https://claretcollege.edu.in/pdf/NEP1_2Sem_Generic_English.pdf"
 
 
 def read(source=None):
@@ -22,7 +24,7 @@ def read(source=None):
 
 
 def _read_from_url(url):
-    response = requests.get(url, timeout=30)
+    response = requests.get(url, timeout=120)
     response.raise_for_status()
     doc = pymupdf.open(stream=response.content, filetype="pdf")
     return _extract_text(doc)

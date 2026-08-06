@@ -25,7 +25,7 @@ def extract_course_name(text):
 
 def extract_teaching_hours(text):
     match = re.search(
-        r"Total\s+Teaching\s+Hours\s*:\s*(\d+)",
+        r"(?:Total\s+Teaching\s+Hours|Total\s+Hours)\s*[:\-]?\s*(\d+)",
         text,
         re.IGNORECASE,
     )
@@ -38,7 +38,7 @@ def extract_teaching_hours(text):
 
 def extract_hours_per_week(text):
     match = re.search(
-        r"No\.?\s*of\s*Hours\s*/\s*Week\s*:\s*(\d+)",
+        r"(?:Hours\s*/\s*Week|Hours\s+Per\s+Week|Hrs\s*/\s*Week)\s*[:\-]?\s*(\d+)",
         text,
         re.IGNORECASE,
     )
