@@ -1,8 +1,5 @@
 import pymupdf
 import requests
-# print(response.status_code)
-# print(response.headers.get("Content-Type"))
-# print(len(response.content))
 def read():
     url = "https://claretcollege.edu.in/pdf/NEP1_2Sem_BSc.pdf"
     response = requests.get(url)
