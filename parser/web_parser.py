@@ -92,3 +92,8 @@ def extract_web_resources(text):
         web_resources.append({"url": url, "title": title if title else None})
 
     return web_resources
+
+
+def parse_web_resources(text):
+    """Parse web resources for a single course block."""
+    return extract_web_resources(text)

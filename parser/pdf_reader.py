@@ -1,14 +1,47 @@
+from pathlib import Path
+
 import pymupdf
 import requests
-def read():
-    url = "https://claretcollege.edu.in/pdf/NEP1_2Sem_BSc.pdf"
-    response = requests.get(url)
+
+DEFAULT_URL = "https://claretcollege.edu.in/pdf/NEP1_2Sem_BSc.pdf"
+
+
+def read(source=None):
+    """Read a PDF from a local path or a remote URL and return combined text."""
+    if source is None:
+        source = DEFAULT_URL
+
+    if isinstance(source, (str, Path)) and str(source).startswith(("http://", "https://")):
+        return _read_from_url(str(source))
+
+    path = Path(source).expanduser()
+    if not path.exists():
+        raise FileNotFoundError(f"PDF not found: {path}")
+
+    return _read_from_path(path)
+
+
+def _read_from_url(url):
+    response = requests.get(url, timeout=30)
     response.raise_for_status()
     doc = pymupdf.open(stream=response.content, filetype="pdf")
-    for i in range(doc.page_count):
-        if i+1 == 7:
-            page = doc.load_page(i)
-            # print(i + 1, page.get_text())
-            break
-    return page.get_text()
+    return _extract_text(doc)
+
+
+def _read_from_path(path):
+    doc = pymupdf.open(path)
+    return _extract_text(doc)
+
+
+def _extract_text(doc):
+    texts = []
+    try:
+        for page in doc:
+            text = page.get_text()
+            if text:
+                texts.append(text)
+    finally:
+        doc.close()
+
+    return "\n\n".join(texts)
 

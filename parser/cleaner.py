@@ -1,51 +1,21 @@
-﻿try:
-    from .metadata_parser import (
-        extract_course_name,
-        extract_hours_per_week,
-        extract_teaching_hours,
-    )
-    from .pdf_reader import read
-    from .unit_parser import extract_units
-    from .utils import normalize_text
-    from .web_parser import (
-        extract_reference_books,
-        extract_textbooks,
-        extract_web_resources,
-    )
-except ImportError:
-    from metadata_parser import (
-        extract_course_name,
-        extract_hours_per_week,
-        extract_teaching_hours,
-    )
-    from pdf_reader import read
-    from unit_parser import extract_units
-    from utils import normalize_text
-    from web_parser import (
-        extract_reference_books,
-        extract_textbooks,
-        extract_web_resources,
-    )
+﻿import re
 
 
-def clean_pdf():
-    text = read()
-    text = normalize_text(text)
+def clean_text(text):
+    """Clean extracted PDF text without performing any parsing."""
+    text = text or ""
 
-    course_name = extract_course_name(text)
-    teaching_hours = extract_teaching_hours(text)
-    hours_per_week = extract_hours_per_week(text)
-    units = extract_units(text)
-    textbooks = extract_textbooks(text)
-    reference_books = extract_reference_books(text)
-    web_resources = extract_web_resources(text)
+    text = re.sub(r"Page\s+\d+\s+(?:of\s+)?\d+", "", text, flags=re.IGNORECASE)
+    text = text.replace("–", "-").replace("—", "-")
 
-    return {
-        "course_name": course_name,
-        "teaching_hours": teaching_hours,
-        "hours_per_week": hours_per_week,
-        "units": units,
-        "textbooks": textbooks,
-        "reference_books": reference_books,
-        "web_resources": web_resources,
-    }
+    lines = [line.strip() for line in text.splitlines()]
+    text = "\n".join(line for line in lines if line)
+    text = re.sub(r"\n\s*\n+", "\n\n", text)
+    text = re.sub(r"[ \t]+", " ", text)
+
+    return text.strip()
+
+
+def clean_pdf(text):
+    """Backward-compatible wrapper for the old cleaner entry point."""
+    return clean_text(text)

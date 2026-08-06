@@ -1,44 +1,40 @@
 def validate(data):
+    """Validate a parsed course payload with a simple score-based heuristic."""
     score = 100
     errors = []
 
-    if not data["course_name"]:
+    if not data.get("course_name"):
         score -= 20
         errors.append("Missing course name")
 
-    if len(data["units"]) != 4:
+    if len(data.get("units", [])) != 4:
         score -= 20
         errors.append("Incorrect number of units")
 
-    # Check each unit
-    for unit in data["units"]:
-
-        if len(unit["sections"]) == 0:
+    for unit in data.get("units", []):
+        if len(unit.get("sections", [])) == 0:
             score -= 10
-            errors.append(f"Unit {unit['unit_number']} has no sections")
+            errors.append(f"Unit {unit.get('unit_number')} has no sections")
 
-        for section in unit["sections"]:
-
-            if len(section["topics"]) == 0:
+        for section in unit.get("sections", []):
+            if len(section.get("topics", [])) == 0:
                 score -= 5
-                errors.append(
-                    f"{section['name']} has no topics"
-                )
+                errors.append(f"{section.get('name')} has no topics")
 
-    if len(data["textbooks"]) == 0:
+    if len(data.get("textbooks", [])) == 0:
         score -= 10
         errors.append("No textbooks found")
 
-    if len(data["reference_books"]) == 0:
+    if len(data.get("reference_books", [])) == 0:
         score -= 10
         errors.append("No reference books found")
 
-    if len(data["web_resources"]) == 0:
+    if len(data.get("web_resources", [])) == 0:
         score -= 5
         errors.append("No web resources found")
 
     return {
         "score": max(score, 0),
         "valid": score >= 90,
-        "errors": errors
+        "errors": errors,
     }

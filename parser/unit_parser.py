@@ -63,6 +63,11 @@ def extract_units(text):
     return units
 
 
+def parse_units(text):
+    """Parse units for a single course block."""
+    return extract_units(text)
+
+
 def parse_sections(body_clean):
     heading_matches = list(HEADING_PATTERN.finditer(body_clean))
 
