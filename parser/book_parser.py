@@ -12,18 +12,18 @@ def parse_books(text):
 def extract_textbooks(text):
     textbook_match = re.search(
         r"""
-        (?:Text\s*Books?|Books?)\s*[:\-]?\s*
+        ^\s*(?:Text\s*Books?|Textbooks?)\s*:\s*
         (.*?)
         (?=
-            (?:Reference\s*Books?|Books?\s*For\s*Reference)\s*[:\-]?\s*
+            ^\s*(?:Reference\s*Books?|References?|Suggested\s*Readings?)\s*:\s*
             |
-            Web\s*Resources?\s*[:\-]?\s*
+            ^\s*Web\s*Resources?\s*:\s*
             |
             $
         )
         """,
         text,
-        re.DOTALL | re.VERBOSE | re.IGNORECASE,
+        re.DOTALL | re.MULTILINE | re.VERBOSE | re.IGNORECASE,
     )
 
     if textbook_match:
@@ -34,16 +34,18 @@ def extract_textbooks(text):
 def extract_reference_books(text):
     reference_match = re.search(
         r"""
-        (?:Reference\s*Books?|Books?\s*For\s*Reference)\s*[:\-]?\s*
+        ^\s*(?:Reference\s*Books?|References?|Suggested\s*Readings?)\s*:\s*
         (.*?)
         (?=
-            Web\s*Resources?\s*[:\-]?\s*
+            ^\s*Web\s*Resources?\s*:\s*
+            |
+            ^\s*(?:Module|Unit|Chapter|Paper)\b
             |
             $
         )
         """,
         text,
-        re.DOTALL | re.VERBOSE | re.IGNORECASE,
+        re.DOTALL | re.MULTILINE | re.VERBOSE | re.IGNORECASE,
     )
 
     if reference_match:

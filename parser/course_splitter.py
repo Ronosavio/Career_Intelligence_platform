@@ -5,7 +5,7 @@ COURSE_HEADER_PATTERN = re.compile(
     r"(?im)^\s*(CS-[A-Za-z0-9]+(?:T|P))\s*-\s*(.+)$"
 )
 FALLBACK_COURSE_PATTERN = re.compile(
-    r"(?im)^(?:Course\s*Code(?:\s*[:\-]?\s*.*)?|Course\s*Title(?:\s*[:\-]?\s*.*)?|Course\s*Name(?:\s*[:\-]?\s*.*)?|Course\s*Level(?:\s*[:\-]?\s*.*)?)$",
+    r"(?im)^\s*(?:Course\s*Code|Course\s*Title|Course\s*Name|Course\s*Level)\s*[:\-]\s*.+$",
     re.MULTILINE,
 )
 
