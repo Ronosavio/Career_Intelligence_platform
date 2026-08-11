@@ -23,7 +23,26 @@ def parse_document(source):
     should_use_llm = _should_use_llm_fallback(parsed_courses)
     if should_use_llm:
         _debug("LLM FALLBACK TRIGGERED")
-        llm_courses = llm_parser.parse_with_llm(raw_text)
+        cleaned_text = cleaner.clean_text(raw_text)
+        course_blocks = course_splitter.split_courses(cleaned_text)
+        if not course_blocks:
+            course_blocks = [cleaned_text]
+
+        llm_courses = []
+        for index, course in enumerate(parsed_courses or [{}]):
+            course_block = course_blocks[index] if index < len(course_blocks) else cleaned_text
+            missing_fields = course.get("validation", {}).get("missing_fields", [])
+            _debug("LLM INPUT / course block", course_block)
+            llm_courses.extend(
+                llm_parser.parse_with_llm(
+                    course_block,
+                    course_block=course_block,
+                    missing_fields=missing_fields,
+                )
+            )
+        if not parsed_courses:
+            _debug("LLM INPUT / course block", cleaned_text)
+            llm_courses = llm_parser.parse_with_llm(cleaned_text, course_block=cleaned_text)
         llm_courses = normalize_llm_output(llm_courses)
         validated_llm_courses = _validate_payloads(llm_courses, raw_text)
         _debug("NORMALIZED LLM RESULT", validated_llm_courses)
@@ -33,7 +52,7 @@ def parse_document(source):
             course.get("validation", {}).get("valid")
             for course in validated_llm_courses
         )
-        if validated_llm_courses and (not parsed_courses or llm_has_valid_course):
+        if validated_llm_courses or parsed_courses:
             merged_courses = _merge_course_results(parsed_courses, llm_courses)
             _debug("MERGED RESULT", merged_courses)
             validated_courses = _validate_payloads(merged_courses, raw_text)
@@ -69,7 +88,9 @@ def _debug_validation(title, courses):
             f"Course {index}: {course.get('course_name')} | "
             f"Units: {len(course.get('units', []))} | "
             f"Score: {result.get('score')} | "
-            f"Valid: {result.get('valid')} | Errors: {result.get('errors', [])}"
+            f"Valid: {result.get('valid')} | "
+            f"Errors: {result.get('errors', [])} | "
+            f"Warnings: {result.get('warnings', [])}"
         )
         for unit in course.get("units", []):
             sections = unit.get("sections", [])
@@ -109,12 +130,53 @@ def _merge_course(regex_course, llm_course):
         if _missing_value(result[field]) and not _missing_value(llm_course.get(field)):
             result[field] = llm_course[field]
 
-    for field in ("textbooks", "reference_books", "web_resources"):
-        if not result[field] and llm_course.get(field):
-            result[field] = llm_course[field]
+    for field in ("textbooks", "reference_books"):
+        result[field] = _merge_string_lists(result[field], llm_course.get(field, []))
+
+    if not result["web_resources"] and llm_course.get("web_resources"):
+        result["web_resources"] = llm_course["web_resources"]
+    elif result["web_resources"] and llm_course.get("web_resources"):
+        result["web_resources"] = _merge_web_resources(
+            result["web_resources"], llm_course["web_resources"]
+        )
 
     result["units"] = _merge_units(result["units"], llm_course.get("units", []))
     return result
+
+
+def _merge_string_lists(regex_items, llm_items):
+    if not regex_items:
+        return llm_items or []
+    if not llm_items:
+        return regex_items
+
+    merged = list(regex_items)
+    seen = {item.lower() for item in merged if isinstance(item, str)}
+    for item in llm_items:
+        if not isinstance(item, str):
+            continue
+        key = item.lower()
+        if key not in seen:
+            merged.append(item)
+            seen.add(key)
+    return merged
+
+
+def _merge_web_resources(regex_resources, llm_resources):
+    merged = list(regex_resources)
+    seen = {
+        (resource.get("url"), resource.get("title"))
+        for resource in merged
+        if isinstance(resource, dict)
+    }
+    for resource in llm_resources:
+        if not isinstance(resource, dict):
+            continue
+        key = (resource.get("url"), resource.get("title"))
+        if key not in seen:
+            merged.append(resource)
+            seen.add(key)
+    return merged
 
 
 def _merge_units(regex_units, llm_units):
@@ -133,11 +195,25 @@ def _merge_units(regex_units, llm_units):
 
         if _missing_value(existing.get("hours")) and not _missing_value(llm_unit.get("hours")):
             existing["hours"] = llm_unit["hours"]
-        if not existing.get("sections") and llm_unit.get("sections"):
-            existing["sections"] = llm_unit["sections"]
+        existing_sections = existing.get("sections", [])
+        llm_sections = llm_unit.get("sections", [])
+        if not existing_sections and llm_sections:
+            existing["sections"] = llm_sections
+        elif existing_sections and llm_sections:
+            _merge_sections(existing_sections, llm_sections)
     return result
 
 
+def _merge_sections(regex_sections, llm_sections):
+    for index, llm_section in enumerate(llm_sections):
+        if index >= len(regex_sections):
+            regex_sections.append(llm_section)
+            continue
+        regex_section = regex_sections[index]
+        if _missing_value(regex_section.get("name")) and not _missing_value(llm_section.get("name")):
+            regex_section["name"] = llm_section["name"]
+        if not regex_section.get("topics") and llm_section.get("topics"):
+            regex_section["topics"] = llm_section["topics"]
 def _missing_value(value):
     return value is None or value == "" or value == []
 
@@ -192,18 +268,14 @@ def _should_use_llm_fallback(parsed_courses):
     if not parsed_courses:
         return True
 
-    insufficient_scores = False
-    missing_names = True
 
-    for course in parsed_courses:
-        score = course.get("validation", {}).get("score", 0)
-        if score < LLM_FALLBACK_THRESHOLD or score < VALIDATION_THRESHOLD:
-            insufficient_scores = True
 
-        if course.get("course_name"):
-            missing_names = False
 
-    return True if insufficient_scores or missing_names else False
+    return any(
+        course.get("validation", {}).get("missing_fields")
+        or course.get("validation", {}).get("score", 0) < LLM_FALLBACK_THRESHOLD
+        for course in parsed_courses
+    )
 
 
 def parse_syllabus(source):
