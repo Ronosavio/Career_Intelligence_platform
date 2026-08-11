@@ -19,6 +19,8 @@ def extract_textbooks(text):
             |
             ^\s*Web\s*Resources?\s*:\s*
             |
+            ^\s*(?:Module|Unit|Chapter|Paper)\s*(?:No\.?\s*)?[-:]?\s*[IVX\d]+\s*
+            |
             $
         )
         """,

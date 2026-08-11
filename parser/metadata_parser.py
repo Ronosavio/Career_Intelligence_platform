@@ -21,24 +21,16 @@ def extract_course_name(text):
         ):
             return match.group(1).strip()
 
-    for i, line in enumerate(lines):
-        if re.search(r"^CS-[A-Za-z0-9]+(?:T|P)\b", line):
-            if i + 1 < len(lines):
-                return f"{line} - {lines[i + 1]}"
-            return line
-
-        if re.search(
-            r"^\s*(?:CS-[A-Za-z0-9]+(?:T|P)|[A-Z]{2,}[A-Z0-9.-]*)\s*-\s*.+$",
-            line,
-        ):
-            return line
+    for line in lines:
+        if re.match(r"^\s*[A-Z]{2,}[A-Z0-9.-]*(?:T|P)?\s*-\s*[^:]+$", line):
+            return line.strip()
 
     return None
 
 
 def extract_teaching_hours(text):
     match = re.search(
-        r"(?:Total\s+Teaching\s+Hours(?:\s+for\s+course)?|Total\s+Hours|Teaching\s+Hours)\s*[:\-]?\s*(\d+(?:\.\d+)?)",
+        r"(?:Total\s+(?:No\.\s+of\s+)?Teaching\s+Hours(?:\s+for\s+course)?|Teaching\s+Hours(?![ \t]*(?:per|/)[ \t]*week)|Total\s+Hours)[ \t]*[:\-]?[ \t]*(\d+(?:\.\d+)?)[ \t]*(?:hrs?\.?|hours?)?",
         text,
         re.IGNORECASE,
     )
@@ -47,20 +39,60 @@ def extract_teaching_hours(text):
         value = float(match.group(1))
         return int(value) if value.is_integer() else value
 
+    labeled_values = _values_after_label(
+        text,
+        r"Total\s+(?:No\.\s+of\s+)?Teaching\s+Hours(?:\s+for\s+course)?",
+    )
+    if labeled_values:
+        return labeled_values[-1]
+
+    standalone = re.search(
+        r"^\s*(\d+(?:\.\d+)?)\s*(?:hrs?\.?|hours?)\s*$",
+        text,
+        re.IGNORECASE | re.MULTILINE,
+    )
+    if standalone:
+        value = float(standalone.group(1))
+        return int(value) if value.is_integer() else value
+
     return None
 
 
 def extract_hours_per_week(text):
     match = re.search(
-        r"(?:Hours\s*/\s*Week|Hours\s+Per\s+Week|Hrs\s*/\s*Week)\s*[:\-]?\s*(\d+)",
+        r"(?:No\.\s+of\s+)?(?:Hrs?[ \t]*(?:per|/)[ \t]*week|Hours[ \t]*(?:per|/)[ \t]*week)[ \t]*[:\-]?[ \t]*(\d+(?:\.\d+)?)",
         text,
         re.IGNORECASE,
     )
 
     if match:
-        return int(match.group(1))
+        value = float(match.group(1))
+        return int(value) if value.is_integer() else value
+
+    labeled_values = _values_after_label(
+        text,
+        r"(?:No\.\s+of\s+)?(?:Hrs?|Hours)\s+(?:per|/)\s+week",
+    )
+    if labeled_values:
+        return labeled_values[0]
 
     return None
+
+
+def _values_after_label(text, label_pattern):
+    label = re.search(label_pattern, text, re.IGNORECASE)
+    if not label:
+        return []
+
+    values = []
+    for line in text[label.end():].splitlines()[:4]:
+        if re.match(r"\s*(?:module|unit|chapter|paper)\b", line, re.IGNORECASE):
+            break
+        match = re.search(r"(\d+(?:\.\d+)?)\s*(?:hrs?\.?|hours?)", line, re.IGNORECASE)
+        if match:
+            value = float(match.group(1))
+            values.append(int(value) if value.is_integer() else value)
+    return values
 
 
 def parse_metadata(text):

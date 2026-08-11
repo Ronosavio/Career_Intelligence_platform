@@ -1,22 +1,18 @@
 import re
-
 from .utils import normalize_body
-
 
 UNIT_PATTERN = re.compile(
     r"""
-    ^\s*(?:module|unit|chapter|paper)\s*(?:no\.?\s*)?[-:]?\s*
-    (?P<number>[ivx]+|\d+)\s*(?:[:\-]\s*)?
-    (?P<title>.*?)
-    (?:\s*[\[(]\s*(?P<hours>\d+(?:\.\d+)?)\s*(?:hrs?\.?|hours?)\s*[\])])?
-    \s*$
+    ^\s*(?:(?:module|unit|chapter|paper)\s*(?:no\.?\s*)?[-:]?\s*
+    (?P<named_number>[ivx]+|\d+)|(?P<bare_number>\d+)[.)])
+    \s*(?:[:\-]\s*)?(?P<title>.*?)\s*$
     """,
     re.IGNORECASE | re.MULTILINE | re.VERBOSE,
 )
 
 UNIT_BOUNDARY_PATTERN = re.compile(
     r"""
-    ^\s*(?:module|unit|chapter|paper)\s*(?:no\.?\s*)?[-:]?\s*(?:[ivx]+|\d+)
+    ^\s*(?:(?:module|unit|chapter|paper)\s*(?:no\.?\s*)?[-:]?\s*(?:[ivx]+|\d+)|\d+[.)])
     | ^\s*(?:text\s*books?|textbooks?|reference\s*books?|references?|suggested\s*readings?|web\s*resources?)\s*:
     """,
     re.IGNORECASE | re.MULTILINE | re.VERBOSE,
@@ -33,6 +29,8 @@ def extract_units(text):
     headings = list(UNIT_PATTERN.finditer(text or ""))
 
     for index, heading in enumerate(headings):
+        if heading.group("bare_number") and _inside_books_section(text, heading.start()):
+            continue
         body_start = heading.end()
         next_heading = headings[index + 1] if index + 1 < len(headings) else None
         next_boundary = UNIT_BOUNDARY_PATTERN.search(text, body_start)
@@ -41,18 +39,43 @@ def extract_units(text):
 
         body_clean = normalize_body(text[body_start:body_end])
         sections = parse_sections(body_clean)
-        title = heading.group("title").strip(" :-") or None
+        title, hours = _split_title_hours(heading.group("title"))
 
         if len(sections) == 1 and sections[0]["name"] is None:
             sections[0]["name"] = title
 
         units.append({
-            "unit_number": _normalize_unit_number(heading.group("number")),
-            "hours": _number_or_none(heading.group("hours")),
+            "unit_number": _normalize_unit_number(
+                heading.group("named_number") or heading.group("bare_number")
+            ),
+            "hours": hours,
             "sections": sections,
         })
 
     return units
+
+
+def _split_title_hours(value):
+    match = re.search(
+        r"\s*[\[(]\s*(?P<hours>\d+(?:\.\d+)?)\s*(?:hrs?\.?|hours?)\s*[\])]\s*$",
+        value or "",
+        re.IGNORECASE,
+    )
+    if not match:
+        return (value or "").strip(" :-") or None, None
+    return value[:match.start()].strip(" :-") or None, _number_or_none(match.group("hours"))
+
+
+def _inside_books_section(text, position):
+    labels = list(re.finditer(
+        r"^\s*(?:text\s*books?|textbooks?|reference\s*books?|references?|suggested\s*readings?)\s*:",
+        text[:position],
+        re.IGNORECASE | re.MULTILINE,
+    ))
+    if not labels:
+        return False
+    last_label = labels[-1]
+    return not UNIT_BOUNDARY_PATTERN.search(text, last_label.end(), position)
 
 
 def parse_units(text):
